@@ -124,6 +124,7 @@
   <div>
     <h1>Flashcards SM-2</h1>
     <div class="sub">Repaso espaciado — Gastroenterología</div>
+    <div class="sub" id="syncStatus" style="margin-top:4px;">☁ Iniciando…</div>
   </div>
 </header>
 
@@ -190,6 +191,36 @@
   <!-- VISTA: GESTIONAR -->
   <div class="view" id="view-manage">
     <div class="panel">
+      <h3>Sincronización en la nube (GitHub)</h3>
+      <p class="help-text">
+        El progreso se guarda como un archivo JSON en un repositorio de GitHub, para que quede disponible desde
+        cualquier dispositivo. Configura una vez por dispositivo con un
+        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">token de acceso personal (fine-grained)</a>
+        con permiso "Contents: Read and write" limitado solo a ese repositorio.
+      </p>
+      <label>Token de GitHub</label>
+      <input type="text" id="ghToken" placeholder="github_pat_...">
+      <div class="btn-row">
+        <div style="flex:1;min-width:140px;">
+          <label>Usuario/Owner</label>
+          <input type="text" id="ghOwner" placeholder="moropezah">
+        </div>
+        <div style="flex:1;min-width:140px;">
+          <label>Repositorio</label>
+          <input type="text" id="ghRepo" placeholder="gastro-estudio">
+        </div>
+        <div style="flex:1;min-width:140px;">
+          <label>Ruta del archivo</label>
+          <input type="text" id="ghPath" placeholder="flashcards/progreso.json">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="btnSaveGhConfig">Guardar configuración</button>
+        <button class="btn secondary" id="btnSyncNow">Sincronizar ahora</button>
+      </div>
+      <p class="help-text" id="ghConfigStatus" style="margin-top:8px;"></p>
+    </div>
+    <div class="panel">
       <div class="btn-row" style="margin-top:0;">
         <select id="filterDomain" style="width:auto;margin-bottom:0;"></select>
         <button class="btn secondary" id="btnExportJson">Exportar mazo (JSON)</button>
@@ -236,40 +267,140 @@ function addDays(dateStr, days){
 }
 
 // ============================================================
-// STORAGE (window.storage — privado a la cuenta, no compartido)
+// STORAGE (GitHub como base de datos en la nube + caché local)
 // ============================================================
-async function loadAllCards(){
+const GH_CONFIG_KEY = 'gh_sync_config_v1';
+const CACHE_KEY = 'flashcards_cache_v1';
+let ghSha = null;
+let syncTimer = null;
+
+function getGhConfig(){
+  try { return JSON.parse(localStorage.getItem(GH_CONFIG_KEY) || 'null'); }
+  catch(e){ return null; }
+}
+function setGhConfig(cfg){
+  localStorage.setItem(GH_CONFIG_KEY, JSON.stringify(cfg));
+}
+
+function b64EncodeUnicode(str){
+  return btoa(unescape(encodeURIComponent(str)));
+}
+function b64DecodeUnicode(str){
+  return decodeURIComponent(escape(atob(str.replace(/\n/g,''))));
+}
+
+function setSyncStatus(text, isError){
+  const el = document.getElementById('syncStatus');
+  if (el){
+    el.textContent = text;
+    el.style.color = isError ? '#ffc9c9' : '';
+  }
+}
+
+function loadLocalCache(){
   try {
-    const listResult = await window.storage.list('card:', false);
-    const keys = (listResult && listResult.keys) ? listResult.keys : [];
-    const loaded = {};
-    for (const k of keys){
-      try{
-        const res = await window.storage.get(k, false);
-        if (res && res.value){
-          const c = JSON.parse(res.value);
-          loaded[c.id] = c;
-        }
-      } catch(e){}
-    }
-    cards = loaded;
-  } catch(e){ cards = {}; }
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return {};
+    const arr = JSON.parse(raw);
+    const obj = {};
+    arr.forEach(c => obj[c.id] = c);
+    return obj;
+  } catch(e){ return {}; }
+}
+
+function saveLocalCache(){
+  localStorage.setItem(CACHE_KEY, JSON.stringify(Object.values(cards)));
+}
+
+async function ghFetchFile(cfg){
+  const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${cfg.path}`;
+  const res = await fetch(url, {
+    headers: { 'Authorization': 'Bearer ' + cfg.token, 'Accept': 'application/vnd.github+json' }
+  });
+  if (res.status === 404){ ghSha = null; return {}; }
+  if (!res.ok){ throw new Error('GitHub ' + res.status); }
+  const data = await res.json();
+  ghSha = data.sha;
+  const text = b64DecodeUnicode(data.content);
+  const arr = JSON.parse(text || '[]');
+  const obj = {};
+  arr.forEach(c => obj[c.id] = c);
+  return obj;
+}
+
+async function ghSaveFile(cfg){
+  const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${cfg.path}`;
+  const body = {
+    message: 'Sync flashcards ' + new Date().toISOString(),
+    content: b64EncodeUnicode(JSON.stringify(Object.values(cards), null, 2))
+  };
+  if (ghSha) body.sha = ghSha;
+  const res = await fetch(url, {
+    method: 'PUT',
+    headers: {
+      'Authorization': 'Bearer ' + cfg.token,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok){
+    const err = await res.json().catch(()=>({}));
+    throw new Error(err.message || ('GitHub ' + res.status));
+  }
+  const data = await res.json();
+  ghSha = data.content.sha;
+}
+
+async function loadAllCards(){
+  cards = loadLocalCache();
+  const cfg = getGhConfig();
+  if (!cfg || !cfg.token || !cfg.owner || !cfg.repo || !cfg.path){
+    setSyncStatus('☁ Sin configurar (ver pestaña Gestionar)', true);
+    return;
+  }
+  setSyncStatus('☁ Sincronizando…');
+  try {
+    cards = await ghFetchFile(cfg);
+    saveLocalCache();
+    setSyncStatus('☁ Sincronizado ' + new Date().toLocaleTimeString());
+  } catch(e){
+    setSyncStatus('⚠ Sin conexión a la nube, usando copia local (' + e.message + ')', true);
+  }
+}
+
+function scheduleSync(){
+  saveLocalCache();
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncNow, 1500);
+}
+
+async function syncNow(){
+  const cfg = getGhConfig();
+  if (!cfg || !cfg.token || !cfg.owner || !cfg.repo || !cfg.path){
+    setSyncStatus('☁ Sin configurar (ver pestaña Gestionar)', true);
+    return false;
+  }
+  setSyncStatus('☁ Sincronizando…');
+  try {
+    await ghSaveFile(cfg);
+    setSyncStatus('☁ Sincronizado ' + new Date().toLocaleTimeString());
+    return true;
+  } catch(e){
+    setSyncStatus('⚠ Error al sincronizar: ' + e.message, true);
+    return false;
+  }
 }
 
 async function saveCard(card){
-  try {
-    const result = await window.storage.set('card:' + card.id, JSON.stringify(card), false);
-    if (!result){ toast('Error al guardar.'); return false; }
-    cards[card.id] = card;
-    return true;
-  } catch(e){ toast('Error al guardar: ' + e.message); return false; }
+  cards[card.id] = card;
+  scheduleSync();
+  return true;
 }
 
 async function deleteCard(id){
-  try {
-    await window.storage.delete('card:' + id, false);
-    delete cards[id];
-  } catch(e){ toast('No se pudo eliminar: ' + e.message); }
+  delete cards[id];
+  scheduleSync();
 }
 
 function newCardObject(domain, question, answer, options, correctIndex){
@@ -677,13 +808,47 @@ document.getElementById('btnDeleteAll').addEventListener('click', async () => {
   const n = Object.keys(cards).length;
   if (n === 0){ toast('El mazo ya está vacío.'); return; }
   if (!confirm('¿Eliminar TODAS las ' + n + ' tarjetas del mazo? Esta acción no se puede deshacer.')) return;
-  for (const id of Object.keys(cards)){
-    try { await window.storage.delete('card:' + id, false); } catch(e){}
-  }
   cards = {};
+  scheduleSync();
   renderManage();
   renderHome();
   toast('Mazo eliminado por completo.');
+});
+
+// ============================================================
+// CONFIGURACIÓN DE SINCRONIZACIÓN (GitHub)
+// ============================================================
+function fillGhConfigForm(){
+  const cfg = getGhConfig() || {};
+  document.getElementById('ghToken').value = cfg.token || '';
+  document.getElementById('ghOwner').value = cfg.owner || 'moropezah';
+  document.getElementById('ghRepo').value = cfg.repo || 'gastro-estudio';
+  document.getElementById('ghPath').value = cfg.path || 'flashcards/progreso.json';
+}
+
+document.getElementById('btnSaveGhConfig').addEventListener('click', async () => {
+  const cfg = {
+    token: document.getElementById('ghToken').value.trim(),
+    owner: document.getElementById('ghOwner').value.trim(),
+    repo: document.getElementById('ghRepo').value.trim(),
+    path: document.getElementById('ghPath').value.trim()
+  };
+  if (!cfg.token || !cfg.owner || !cfg.repo || !cfg.path){
+    document.getElementById('ghConfigStatus').textContent = 'Completa todos los campos.';
+    return;
+  }
+  setGhConfig(cfg);
+  document.getElementById('ghConfigStatus').textContent = 'Configuración guardada en este dispositivo. Sincronizando…';
+  await loadAllCards();
+  renderHome();
+  renderManage();
+  document.getElementById('ghConfigStatus').textContent = 'Listo.';
+});
+
+document.getElementById('btnSyncNow').addEventListener('click', async () => {
+  document.getElementById('ghConfigStatus').textContent = 'Sincronizando…';
+  const ok = await syncNow();
+  document.getElementById('ghConfigStatus').textContent = ok ? 'Sincronizado.' : 'Error al sincronizar (revisa el token y los permisos).';
 });
 
 // ============================================================
@@ -691,6 +856,7 @@ document.getElementById('btnDeleteAll').addEventListener('click', async () => {
 // ============================================================
 (async function init(){
   populateDomainSelects();
+  fillGhConfigForm();
   await loadAllCards();
   renderHome();
 })();
