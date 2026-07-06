@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flashcards SM-2 — Gastroenterología</title>
+<style>
+  :root{
+    --azul: #1b4965;
+    --azul-claro: #5fa8d3;
+    --azul-suave: #eaf3fa;
+    --fondo: #f7f9fb;
+    --texto: #1c2b33;
+    --texto-suave: #5c7080;
+    --ok: #2e8b57;
+    --warn: #c9862c;
+    --danger: #c0392b;
+    --borde: #dce6ec;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Segoe UI', system-ui, -apple-system, sans-serif;
+    background:var(--fondo); color:var(--texto);
+  }
+  header{
+    background:var(--azul); color:#fff; padding:20px 28px;
+    display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;
+  }
+  header h1{margin:0; font-size:19px; font-weight:600;}
+  header .sub{font-size:12px; opacity:0.85; margin-top:2px;}
+  nav{
+    display:flex; gap:6px; background:#fff; border-bottom:1px solid var(--borde);
+    padding:0 20px; overflow-x:auto;
+  }
+  nav button{
+    background:none; border:none; padding:13px 16px; font-size:13.5px; cursor:pointer;
+    color:var(--texto-suave); border-bottom:3px solid transparent; white-space:nowrap;
+  }
+  nav button.active{color:var(--azul); border-bottom-color:var(--azul); font-weight:600;}
+  main{max-width:760px; margin:0 auto; padding:22px 18px 60px;}
+  .view{display:none;}
+  .view.active{display:block;}
+  .panel{
+    background:#fff; border:1px solid var(--borde); border-radius:10px;
+    padding:18px 20px; margin-bottom:16px; box-shadow:0 1px 3px rgba(27,73,101,0.06);
+  }
+  .panel h3{margin-top:0; color:var(--azul); font-size:15px;}
+  .help-text{font-size:12.5px; color:var(--texto-suave); line-height:1.5;}
+  .stat-row{display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap;}
+  .stat-box{flex:1; min-width:100px; background:var(--azul-suave); border-radius:8px; padding:12px; text-align:center;}
+  .stat-box .n{font-size:24px; font-weight:700; color:var(--azul);}
+  .stat-box .l{font-size:11px; color:var(--texto-suave); text-transform:uppercase;}
+  label{display:block; font-size:12.5px; color:var(--texto-suave); margin:10px 0 4px; font-weight:600;}
+  select, textarea, input[type=text]{
+    width:100%; padding:9px 11px; border:1px solid var(--borde); border-radius:6px;
+    font-size:14px; font-family:inherit; background:#fff; color:var(--texto);
+  }
+  textarea{min-height:70px; resize:vertical;}
+  .btn{
+    background:var(--azul); color:#fff; border:none; padding:10px 16px; border-radius:6px;
+    font-size:13.5px; cursor:pointer; margin-top:12px;
+  }
+  .btn:hover{background:#153a52;}
+  .btn.secondary{background:var(--azul-suave); color:var(--azul);}
+  .btn.secondary:hover{background:#d9e9f5;}
+  .btn.danger{background:#fdecea; color:var(--danger);}
+  .btn.danger:hover{background:#f9d5d1;}
+  .btn-row{display:flex; gap:8px; flex-wrap:wrap;}
+  .card-review{
+    background:#fff; border:1px solid var(--borde); border-radius:12px; padding:28px 24px;
+    text-align:center; min-height:160px; display:flex; flex-direction:column; justify-content:center;
+  }
+  .card-domain{font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:var(--azul-claro); font-weight:600; margin-bottom:10px;}
+  .card-question{font-size:16.5px; font-weight:500; line-height:1.5;}
+  .card-answer{font-size:15px; color:var(--texto); line-height:1.5; margin-top:14px; padding-top:14px; border-top:1px dashed var(--borde);}
+  .quality-row{display:flex; gap:8px; margin-top:18px;}
+  .quality-row button{
+    flex:1; padding:10px 4px; border:none; border-radius:6px; font-size:12.5px; cursor:pointer; color:#fff;
+  }
+  .q-again{background:#c0392b;}
+  .q-hard{background:#c9862c;}
+  .q-good{background:#2e8b57;}
+  .q-easy{background:#1b4965;}
+  .empty-msg{font-size:13.5px; color:var(--texto-suave); text-align:center; padding:30px 0;}
+  .mc-options{display:flex; flex-direction:column; gap:8px; margin-bottom:4px;}
+  .mc-option{
+    display:flex; align-items:flex-start; gap:10px; text-align:left; padding:11px 14px;
+    border:1px solid var(--borde); border-radius:8px; background:#fff; cursor:pointer; font-size:14px;
+    color:var(--texto); font-family:inherit;
+  }
+  .mc-option:hover:not(:disabled){border-color:var(--azul-claro); background:var(--azul-suave);}
+  .mc-option:disabled{cursor:default;}
+  .mc-letter{font-weight:700; color:var(--azul); min-width:16px;}
+  .mc-selected{border-color:var(--azul); background:var(--azul-suave);}
+  .mc-correct{border-color:var(--ok); background:#e8f5ee;}
+  .mc-correct .mc-letter{color:var(--ok);}
+  .mc-incorrect{border-color:var(--danger); background:#fdecea;}
+  .mc-incorrect .mc-letter{color:var(--danger);}
+  .type-toggle{display:flex; gap:8px; margin:10px 0;}
+  .type-toggle button{
+    flex:1; padding:8px; border:1px solid var(--borde); background:#fff; border-radius:6px;
+    font-size:12.5px; cursor:pointer; color:var(--texto-suave);
+  }
+  .type-toggle button.active{background:var(--azul); color:#fff; border-color:var(--azul);}
+  .mc-option-input{display:flex; align-items:center; gap:8px; margin-bottom:6px;}
+  .mc-option-input input[type=radio]{width:auto;}
+  .mc-option-input input[type=text]{flex:1;}
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th{text-align:left; font-size:11px; text-transform:uppercase; color:var(--texto-suave); padding:6px 8px; border-bottom:1px solid var(--borde);}
+  td{padding:7px 8px; border-bottom:1px solid #f0f4f7;}
+  .mini-btn{background:none; border:1px solid var(--borde); border-radius:5px; padding:4px 9px; font-size:11.5px; cursor:pointer; color:var(--texto-suave);}
+  .mini-btn.danger{color:var(--danger); border-color:#f3c9c5;}
+  .toast{
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:var(--texto); color:#fff; padding:10px 18px; border-radius:8px; font-size:13px;
+    opacity:0; transition:all 0.25s; pointer-events:none;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Flashcards SM-2</h1>
+    <div class="sub">Repaso espaciado — Gastroenterología</div>
+  </div>
+</header>
+
+<nav>
+  <button class="active" data-view="home">Repasar</button>
+  <button data-view="add">Agregar</button>
+  <button data-view="manage">Gestionar</button>
+</nav>
+
+<main>
+
+  <!-- VISTA: REPASAR -->
+  <div class="view active" id="view-home">
+    <div class="stat-row" id="homeStats"></div>
+    <div id="reviewArea"></div>
+  </div>
+
+  <!-- VISTA: AGREGAR -->
+  <div class="view" id="view-add">
+    <div class="panel">
+      <h3>Agregar una tarjeta</h3>
+      <div class="type-toggle">
+        <button type="button" id="toggleQa" class="active">Pregunta / Respuesta</button>
+        <button type="button" id="toggleMc">Selección múltiple</button>
+      </div>
+      <label>Dominio</label>
+      <select id="newDomain"></select>
+      <label>Pregunta</label>
+      <textarea id="newQuestion" placeholder="Ej: ¿Cuál es la dosis de inducción de infliximab en Crohn?"></textarea>
+
+      <div id="qaFields">
+        <label>Respuesta</label>
+        <textarea id="newAnswer" placeholder="Ej: 5 mg/kg IV en semanas 0, 2 y 6."></textarea>
+      </div>
+
+      <div id="mcFields" style="display:none;">
+        <label>Alternativas (marca la correcta)</label>
+        <div class="mc-option-input"><input type="radio" name="mcCorrect" value="0" checked><input type="text" id="mcOpt0" placeholder="Alternativa A"></div>
+        <div class="mc-option-input"><input type="radio" name="mcCorrect" value="1"><input type="text" id="mcOpt1" placeholder="Alternativa B"></div>
+        <div class="mc-option-input"><input type="radio" name="mcCorrect" value="2"><input type="text" id="mcOpt2" placeholder="Alternativa C"></div>
+        <div class="mc-option-input"><input type="radio" name="mcCorrect" value="3"><input type="text" id="mcOpt3" placeholder="Alternativa D"></div>
+        <label>Justificación (se muestra tras responder)</label>
+        <textarea id="mcJustification" placeholder="Ej: Correcta porque..."></textarea>
+      </div>
+
+      <button class="btn" id="btnAddCard">Agregar tarjeta</button>
+    </div>
+
+    <div class="panel">
+      <h3>Importar en bloque</h3>
+      <p class="help-text">
+        Pega un bloque generado por la skill de flashcards (o escrito a mano) con este formato:<br>
+        <code>## DOMINIO: EII</code><br>
+        <code>P: pregunta</code><br>
+        <code>R: respuesta</code><br>
+        (línea en blanco entre tarjetas; puede haber varios bloques de dominio distintos en el mismo texto)
+      </p>
+      <textarea id="importText" style="min-height:160px;" placeholder="## DOMINIO: EII&#10;P: ...&#10;R: ...&#10;&#10;P: ...&#10;R: ..."></textarea>
+      <button class="btn" id="btnImport">Importar tarjetas</button>
+      <span id="importResult" style="margin-left:10px;font-size:12.5px;color:var(--texto-suave);"></span>
+    </div>
+  </div>
+
+  <!-- VISTA: GESTIONAR -->
+  <div class="view" id="view-manage">
+    <div class="panel">
+      <div class="btn-row" style="margin-top:0;">
+        <select id="filterDomain" style="width:auto;margin-bottom:0;"></select>
+        <button class="btn secondary" id="btnExportJson">Exportar mazo (JSON)</button>
+        <button class="btn secondary" id="btnExportExcel">Exportar (Excel)</button>
+        <label class="btn secondary" style="margin-bottom:0;">
+          Importar mazo (JSON)
+          <input type="file" id="fileImportJson" accept=".json" style="display:none;">
+        </label>
+        <button class="btn danger" id="btnDeleteAll">Eliminar todo el mazo</button>
+      </div>
+      <div id="manageTableWrap" style="margin-top:14px;"></div>
+    </div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/SheetJS/0.18.5/xlsx.full.min.js"></script>
+<script>
+const DOMAINS = [
+  'Gastro General','Hepatología','Neurogastroenterología','Patología Pancreática',
+  'Enfermedad Inflamatoria Intestinal','Endoscopia','Hemorragia Digestiva',
+  'Coloproctología','Infecciones GI / C. difficile','Trasplante Hepático',
+  'Urgencias No Hemorrágicas','Farmacoterapia','Otro'
+];
+
+let cards = {}; // { id: cardObject }
+let reviewQueue = [];
+let currentCard = null;
+let answerShown = false;
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=> t.classList.remove('show'), 2200);
+}
+
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function addDays(dateStr, days){
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0,10);
+}
+
+// ============================================================
+// STORAGE (window.storage — privado a la cuenta, no compartido)
+// ============================================================
+async function loadAllCards(){
+  try {
+    const listResult = await window.storage.list('card:', false);
+    const keys = (listResult && listResult.keys) ? listResult.keys : [];
+    const loaded = {};
+    for (const k of keys){
+      try{
+        const res = await window.storage.get(k, false);
+        if (res && res.value){
+          const c = JSON.parse(res.value);
+          loaded[c.id] = c;
+        }
+      } catch(e){}
+    }
+    cards = loaded;
+  } catch(e){ cards = {}; }
+}
+
+async function saveCard(card){
+  try {
+    const result = await window.storage.set('card:' + card.id, JSON.stringify(card), false);
+    if (!result){ toast('Error al guardar.'); return false; }
+    cards[card.id] = card;
+    return true;
+  } catch(e){ toast('Error al guardar: ' + e.message); return false; }
+}
+
+async function deleteCard(id){
+  try {
+    await window.storage.delete('card:' + id, false);
+    delete cards[id];
+  } catch(e){ toast('No se pudo eliminar: ' + e.message); }
+}
+
+function newCardObject(domain, question, answer, options, correctIndex){
+  const card = {
+    id: 'c' + Date.now() + Math.random().toString(36).slice(2,8),
+    domain, question, answer,
+    ease: 2.5, interval: 0, reps: 0,
+    due: todayStr(), created: todayStr(), lastReviewed: null,
+    type: 'qa'
+  };
+  if (Array.isArray(options) && options.length >= 2 && typeof correctIndex === 'number'){
+    card.type = 'mc';
+    card.options = options;
+    card.correctIndex = correctIndex;
+  }
+  return card;
+}
+
+// ============================================================
+// SM-2
+// ============================================================
+function applySM2(card, quality){
+  // quality: 0 = Otra vez, 3 = Difícil, 4 = Bien, 5 = Fácil
+  if (quality < 3){
+    card.reps = 0;
+    card.interval = 1;
+  } else {
+    if (card.reps === 0) card.interval = 1;
+    else if (card.reps === 1) card.interval = 6;
+    else card.interval = Math.round(card.interval * card.ease);
+    card.reps += 1;
+  }
+  card.ease = card.ease + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
+  if (card.ease < 1.3) card.ease = 1.3;
+  card.due = addDays(todayStr(), card.interval);
+  card.lastReviewed = todayStr();
+  return card;
+}
+
+// ============================================================
+// NAV
+// ============================================================
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-' + btn.dataset.view).classList.add('active');
+    if (btn.dataset.view === 'manage') renderManage();
+    if (btn.dataset.view === 'home') renderHome();
+  });
+});
+
+function populateDomainSelects(){
+  const newDomain = document.getElementById('newDomain');
+  const filterDomain = document.getElementById('filterDomain');
+  newDomain.innerHTML = DOMAINS.map(d => `<option value="${d}">${d}</option>`).join('');
+  filterDomain.innerHTML = '<option value="">Todos los dominios</option>' + DOMAINS.map(d => `<option value="${d}">${d}</option>`).join('');
+}
+
+// ============================================================
+// VISTA: REPASAR
+// ============================================================
+function renderHome(){
+  const today = todayStr();
+  const all = Object.values(cards);
+  const due = all.filter(c => c.due <= today);
+  const nuevas = all.filter(c => c.reps === 0);
+  const dominadas = all.filter(c => c.interval >= 21);
+
+  document.getElementById('homeStats').innerHTML = `
+    <div class="stat-box"><div class="n">${all.length}</div><div class="l">Total</div></div>
+    <div class="stat-box"><div class="n">${due.length}</div><div class="l">Para hoy</div></div>
+    <div class="stat-box"><div class="n">${dominadas.length}</div><div class="l">Dominadas</div></div>
+  `;
+
+  reviewQueue = due.sort((a,b) => a.due.localeCompare(b.due));
+  currentCard = null;
+  answerShown = false;
+  nextReviewCard();
+}
+
+function nextReviewCard(){
+  const area = document.getElementById('reviewArea');
+  if (reviewQueue.length === 0){
+    currentCard = null;
+    area.innerHTML = Object.keys(cards).length === 0
+      ? '<div class="empty-msg">No hay tarjetas todavía. Ve a la pestaña "Agregar" para crear o importar tu primer mazo.</div>'
+      : '<div class="empty-msg">Sin tarjetas pendientes por hoy. Vuelve mañana o agrega más contenido.</div>';
+    return;
+  }
+  currentCard = reviewQueue[0];
+  answerShown = false;
+  selectedOption = null;
+  renderCurrentCard();
+}
+
+let selectedOption = null;
+
+function renderCurrentCard(){
+  const area = document.getElementById('reviewArea');
+  if (!currentCard) return;
+
+  if (currentCard.type === 'mc'){
+    renderMcCard(area);
+  } else {
+    renderQaCard(area);
+  }
+}
+
+function renderQaCard(area){
+  let html = `<div class="card-review">
+    <div class="card-domain">${currentCard.domain}</div>
+    <div class="card-question">${escapeHtml(currentCard.question)}</div>`;
+  if (answerShown){
+    html += `<div class="card-answer">${escapeHtml(currentCard.answer)}</div>
+      <div class="quality-row">
+        <button class="q-again" data-q="0">Otra vez</button>
+        <button class="q-hard" data-q="3">Difícil</button>
+        <button class="q-good" data-q="4">Bien</button>
+        <button class="q-easy" data-q="5">Fácil</button>
+      </div>`;
+  } else {
+    html += `<button class="btn" id="btnShowAnswer" style="align-self:center;margin-top:16px;">Mostrar respuesta</button>`;
+  }
+  html += `</div>`;
+  area.innerHTML = html;
+
+  if (!answerShown){
+    document.getElementById('btnShowAnswer').addEventListener('click', () => {
+      answerShown = true;
+      renderCurrentCard();
+    });
+  } else {
+    document.querySelectorAll('.quality-row button').forEach(b => {
+      b.addEventListener('click', async () => {
+        const q = parseInt(b.dataset.q);
+        applySM2(currentCard, q);
+        await saveCard(currentCard);
+        reviewQueue.shift();
+        renderHome();
+      });
+    });
+  }
+}
+
+function renderMcCard(area){
+  const letters = ['A','B','C','D','E','F'];
+  let html = `<div class="card-review" style="text-align:left;">
+    <div class="card-domain" style="text-align:center;">${currentCard.domain}</div>
+    <div class="card-question" style="text-align:center;margin-bottom:14px;">${escapeHtml(currentCard.question)}</div>
+    <div class="mc-options">`;
+
+  currentCard.options.forEach((opt, idx) => {
+    let cls = 'mc-option';
+    if (answerShown){
+      if (idx === currentCard.correctIndex) cls += ' mc-correct';
+      else if (idx === selectedOption) cls += ' mc-incorrect';
+    } else if (idx === selectedOption){
+      cls += ' mc-selected';
+    }
+    html += `<button class="${cls}" data-idx="${idx}" ${answerShown ? 'disabled' : ''}>
+      <span class="mc-letter">${letters[idx]}</span> ${escapeHtml(opt)}
+    </button>`;
+  });
+
+  html += `</div>`;
+
+  if (answerShown){
+    html += `<div class="card-answer">${escapeHtml(currentCard.answer)}</div>
+      <div class="quality-row">
+        <button class="q-again" data-q="0">Otra vez</button>
+        <button class="q-hard" data-q="3">Difícil</button>
+        <button class="q-good" data-q="4">Bien</button>
+        <button class="q-easy" data-q="5">Fácil</button>
+      </div>`;
+  }
+
+  html += `</div>`;
+  area.innerHTML = html;
+
+  if (!answerShown){
+    document.querySelectorAll('.mc-option').forEach(b => {
+      b.addEventListener('click', () => {
+        selectedOption = parseInt(b.dataset.idx);
+        answerShown = true;
+        renderCurrentCard();
+      });
+    });
+  } else {
+    document.querySelectorAll('.quality-row button').forEach(b => {
+      b.addEventListener('click', async () => {
+        const q = parseInt(b.dataset.q);
+        applySM2(currentCard, q);
+        await saveCard(currentCard);
+        selectedOption = null;
+        reviewQueue.shift();
+        renderHome();
+      });
+    });
+  }
+}
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ============================================================
+// VISTA: AGREGAR
+// ============================================================
+let addMode = 'qa';
+document.getElementById('toggleQa').addEventListener('click', () => {
+  addMode = 'qa';
+  document.getElementById('toggleQa').classList.add('active');
+  document.getElementById('toggleMc').classList.remove('active');
+  document.getElementById('qaFields').style.display = '';
+  document.getElementById('mcFields').style.display = 'none';
+});
+document.getElementById('toggleMc').addEventListener('click', () => {
+  addMode = 'mc';
+  document.getElementById('toggleMc').classList.add('active');
+  document.getElementById('toggleQa').classList.remove('active');
+  document.getElementById('mcFields').style.display = '';
+  document.getElementById('qaFields').style.display = 'none';
+});
+
+document.getElementById('btnAddCard').addEventListener('click', async () => {
+  const domain = document.getElementById('newDomain').value;
+  const question = document.getElementById('newQuestion').value.trim();
+  if (!question){ toast('Completa la pregunta.'); return; }
+
+  let card;
+  if (addMode === 'mc'){
+    const opts = [0,1,2,3].map(i => document.getElementById('mcOpt'+i).value.trim());
+    if (opts.some(o => !o)){ toast('Completa las 4 alternativas.'); return; }
+    const justification = document.getElementById('mcJustification').value.trim();
+    if (!justification){ toast('Agrega la justificación.'); return; }
+    const correctIndex = parseInt(document.querySelector('input[name=mcCorrect]:checked').value);
+    card = newCardObject(domain, question, justification, opts, correctIndex);
+  } else {
+    const answer = document.getElementById('newAnswer').value.trim();
+    if (!answer){ toast('Completa la respuesta.'); return; }
+    card = newCardObject(domain, question, answer);
+  }
+
+  const ok = await saveCard(card);
+  if (ok){
+    document.getElementById('newQuestion').value = '';
+    document.getElementById('newAnswer').value = '';
+    [0,1,2,3].forEach(i => document.getElementById('mcOpt'+i).value = '');
+    document.getElementById('mcJustification').value = '';
+    toast('Tarjeta agregada.');
+  }
+});
+
+document.getElementById('btnImport').addEventListener('click', async () => {
+  const text = document.getElementById('importText').value;
+  if (!text.trim()){ toast('Pega un bloque de tarjetas primero.'); return; }
+
+  const blocks = text.split(/^##\s*DOMINIO:\s*/im).slice(1);
+  let count = 0, skipped = 0;
+
+  for (const block of blocks){
+    const lines = block.split('\n');
+    const domainLine = lines[0].trim();
+    const domain = DOMAINS.includes(domainLine) ? domainLine : 'Otro';
+    const body = lines.slice(1).join('\n');
+
+    const cardMatches = body.split(/\n\s*\n/).filter(c => c.trim());
+    for (const chunk of cardMatches){
+      // Detectar formato de selección múltiple: líneas A) B) C) D)
+      const optMatches = [...chunk.matchAll(/^([A-F])\)\s*(.+)$/gim)];
+      if (optMatches.length >= 2){
+        const pMatch = chunk.match(/P:\s*([\s\S]*?)(?=\n[A-F]\)|$)/i);
+        const rMatch = chunk.match(/R:\s*([A-F])\)?[\s\-–:]*([\s\S]*)/i);
+        if (pMatch && rMatch){
+          const question = pMatch[1].trim();
+          const options = optMatches.map(m => m[2].trim());
+          const correctLetter = rMatch[1].toUpperCase();
+          const correctIndex = correctLetter.charCodeAt(0) - 65;
+          const justification = rMatch[2].trim();
+          if (question && options.length >= 2 && justification && correctIndex < options.length){
+            const card = newCardObject(domain, question, justification, options, correctIndex);
+            await saveCard(card);
+            count++;
+          } else { skipped++; }
+        } else { skipped++; }
+        continue;
+      }
+      // Formato simple P/R
+      const pMatch = chunk.match(/P:\s*([\s\S]*?)(?=\nR:|$)/i);
+      const rMatch = chunk.match(/R:\s*([\s\S]*)/i);
+      if (pMatch && rMatch){
+        const question = pMatch[1].trim();
+        const answer = rMatch[1].trim();
+        if (question && answer){
+          const card = newCardObject(domain, question, answer);
+          await saveCard(card);
+          count++;
+        } else { skipped++; }
+      } else { skipped++; }
+    }
+  }
+
+  document.getElementById('importResult').textContent = `${count} tarjeta(s) importada(s)${skipped > 0 ? `, ${skipped} omitida(s) por formato` : ''}.`;
+  if (count > 0){
+    document.getElementById('importText').value = '';
+    toast(count + ' tarjeta(s) importada(s).');
+  }
+});
+
+// ============================================================
+// VISTA: GESTIONAR
+// ============================================================
+function renderManage(){
+  const filter = document.getElementById('filterDomain').value;
+  const all = Object.values(cards).filter(c => !filter || c.domain === filter);
+  all.sort((a,b) => a.domain.localeCompare(b.domain) || a.due.localeCompare(b.due));
+
+  if (all.length === 0){
+    document.getElementById('manageTableWrap').innerHTML = '<div class="empty-msg">No hay tarjetas que mostrar.</div>';
+    return;
+  }
+
+  let html = '<table><thead><tr><th>Tipo</th><th>Dominio</th><th>Pregunta</th><th>Vence</th><th>Reps</th><th></th></tr></thead><tbody>';
+  const today = todayStr();
+  all.forEach(c => {
+    const overdue = c.due <= today;
+    html += `<tr>
+      <td>${c.type === 'mc' ? 'Selec.' : 'P/R'}</td>
+      <td>${c.domain}</td>
+      <td>${escapeHtml(c.question).slice(0,55)}${c.question.length > 55 ? '…' : ''}</td>
+      <td${overdue ? ' style="color:var(--danger);font-weight:600;"' : ''}>${c.due}</td>
+      <td>${c.reps}</td>
+      <td><button class="mini-btn danger" data-del="${c.id}">Eliminar</button></td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('manageTableWrap').innerHTML = html;
+
+  document.querySelectorAll('[data-del]').forEach(el => {
+    el.addEventListener('click', async () => {
+      if (!confirm('¿Eliminar esta tarjeta?')) return;
+      await deleteCard(el.dataset.del);
+      renderManage();
+      toast('Tarjeta eliminada.');
+    });
+  });
+}
+
+document.getElementById('filterDomain').addEventListener('change', renderManage);
+
+document.getElementById('btnExportJson').addEventListener('click', () => {
+  const all = Object.values(cards);
+  if (all.length === 0){ toast('No hay tarjetas para exportar.'); return; }
+  const blob = new Blob([JSON.stringify(all, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'flashcards_gastro_' + todayStr() + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('Mazo exportado (' + all.length + ' tarjetas).');
+});
+
+document.getElementById('btnExportExcel').addEventListener('click', () => {
+  const all = Object.values(cards);
+  if (all.length === 0){ toast('No hay tarjetas para exportar.'); return; }
+  const rows = all.map(c => ({
+    Dominio: c.domain, Pregunta: c.question, Respuesta: c.answer,
+    Repeticiones: c.reps, Intervalo_dias: c.interval, Facilidad: c.ease.toFixed(2),
+    Proxima_revision: c.due, Creada: c.created, Ultima_revision: c.lastReviewed || ''
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Flashcards');
+  XLSX.writeFile(wb, 'flashcards_gastro_' + todayStr() + '.xlsx');
+  toast('Excel exportado (' + all.length + ' tarjetas).');
+});
+
+document.getElementById('fileImportJson').addEventListener('change', async (ev) => {
+  const file = ev.target.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const arr = JSON.parse(text);
+    let count = 0;
+    for (const c of arr){
+      if (c.id && c.question && c.answer){
+        await saveCard(c);
+        count++;
+      }
+    }
+    toast(count + ' tarjeta(s) importada(s) desde JSON.');
+    renderManage();
+  } catch(e){
+    toast('Archivo inválido: ' + e.message);
+  }
+  ev.target.value = '';
+});
+
+document.getElementById('btnDeleteAll').addEventListener('click', async () => {
+  const n = Object.keys(cards).length;
+  if (n === 0){ toast('El mazo ya está vacío.'); return; }
+  if (!confirm('¿Eliminar TODAS las ' + n + ' tarjetas del mazo? Esta acción no se puede deshacer.')) return;
+  for (const id of Object.keys(cards)){
+    try { await window.storage.delete('card:' + id, false); } catch(e){}
+  }
+  cards = {};
+  renderManage();
+  renderHome();
+  toast('Mazo eliminado por completo.');
+});
+
+// ============================================================
+// INIT
+// ============================================================
+(async function init(){
+  populateDomainSelects();
+  await loadAllCards();
+  renderHome();
+})();
+</script>
+</body>
+</html>
